@@ -318,7 +318,7 @@ What used to sit beside the transport has its owner:
 | `api-error` (reading the code, the status, `isUnexpected`) | `apiExceptionOf`, `statusOf`, `isUnexpected` of `@turystack/react-i18n` |
 | `query-client` (the cache and its retry rule) | `createQueryClient` of `@turystack/react-query-sdk/runtime` |
 | `denial` (the codes that mean "you may not") | `@turystack/react-i18n`, beside `useErrorText` |
-| renewing and ending the session, `transactionQuery` (the OAuth library's route, outside the SDK) | `packages/oauth-clients/react` |
+| renewing and ending the session (the OAuth library's routes, outside the SDK) | `packages/oauth-clients/react` |
 | a wrapper per resource (`members.ts`, `roles.ts`…) | nothing — the component calls the hook (`FRM-6`, `COM-2`) |
 | `browserTimeZone`, `consoleSignInUrl` (not API) | `src/support/` |
 

@@ -389,7 +389,7 @@ packages/
 │       └── index.ts
 ├── theme/                   # @acme/theme — named themes (STY-8): themes/<name>/theme.css, declared in themes.json; each app's styles.css imports one
 └── oauth-clients/
-    └── src/react/           # renewSession, endSession, transactionQuery (the OAuth route, outside the SDK)
+    └── src/react/           # AuthProvider, configureAuthClient, renewSession, endSession
 ```
 
 `packages/web-ui` holds the pieces of the user's account that console and
@@ -423,7 +423,7 @@ const updateProfile = useUserProfileUpdate() // the app's SDK mutation, resolved
 | The stage's `/config.json` (`loadSiteConfig`, `siteConfig`) | `@acme/web-ui/client` |
 | Answering an operation in a spec (`answerWith`) | `@acme/web-ui/testing` |
 | `useErrorText`, `apiExceptionOf`, `isUnexpected`, the denial codes, the libs' error messages | `@turystack/react-i18n` |
-| Renewing and ending the session (`renewSession`, `endSession`), `transactionQuery` | `packages/oauth-clients/react` |
+| Renewing and ending the session (`renewSession`, `endSession`) | `packages/oauth-clients/react` |
 | The user's account screens' pieces, the locale switcher | `packages/web-ui` |
 | Reading and writing the account (SDK hooks, the cache) | each app's `features/account/` |
 | The theme | `packages/theme` |
