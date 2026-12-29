@@ -12,7 +12,7 @@ there is no generic zone to receive what has not been modeled yet.
 ---
 
 **Rules defined here:** `STR-1` · `STR-2` · `STR-3` · `STR-4` · `STR-5` ·
-`STR-6` · `STR-7` · `STR-8` · `STR-9` · `STR-10` · `STR-11` · `STR-12` · `STR-13` · `STR-14` · `STR-L1` — the law is the *Invariants*
+`STR-6` · `STR-7` · `STR-8` · `STR-9` · `STR-10` · `STR-11` · `STR-12` · `STR-13` · `STR-14` · `STR-15` · `STR-L1` — the law is the *Invariants*
 table below; every ❌ item cites the id it violates.
 
 ## 🌐 Generic pattern (portable — stack-independent)
@@ -122,9 +122,10 @@ primary colour into `--primary`. One file each, never a copy per app, never
 the name spelled in a component or a locale file: a sentence that names the
 product says `{brand}` (`t('title', { brand: brand.name })`), and the tab's
 `<title>` is `<brand> · <app>`, written into `index.html` by the app's Vite
-plugin from `@acme/brand/brand.json`. On mobile the same piece lives
-in `packages/mobile-ui` (`ios/` SwiftPM, `android/` Gradle, over native-ui):
-it takes plain fields, not the SDK object (`UserNameSetting(name:email:onSubmit:)`
+plugin from `@acme/brand/brand.json`. On mobile the same piece is a component of
+`packages/mobile-ui` (`Components/` · `components/`, over native-ui). There the
+rule holds for the component, not for the package, which also carries the
+generated clients and the session (`STR-15`): the component takes plain fields, not the SDK object (`UserNameSetting(name:email:onSubmit:)`
 on both platforms), returns `async` events, and imports neither the native-molda
 client nor its server state. **[STR-10]**
 
@@ -169,6 +170,15 @@ A feature opens on `components/`, `hooks/` and `support/`; in a package, on its
 search type — is a helper nobody gave an owner, and the next one lands beside it.
 It goes to the folder of its concern, `support/<concern>/`. **[STR-14]**
 
+**STR-15 — a project has one native package, `packages/mobile-ui`.**
+Everything the native apps share is in it, by feature: the screens' pieces, the
+generated clients, the session, the map, the payment. No other
+`packages/mobile-*` exists, and the repository has no `android/` or `ios/` at its
+root: the Gradle root is `packages/mobile-ui/android`. A piece that has to
+compile apart is a module of its own inside the package, SwiftPM and Gradle: two
+generated clients repeat names, and a payment or map SDK enters only the app that
+uses it. The apps' E2E scenarios are in `packages/mobile-ui/e2e`. **[STR-15]**
+
 ### Invariants (the law the gates enforce)
 
 
@@ -183,11 +193,12 @@ It goes to the folder of its concern, `support/<concern>/`. **[STR-14]**
 | STR-7 | `*.config.*`, `*.setup.*`, `*.global.*` sit at the package root; no `src/test/` — the harness is `@turystack/react-testing`, the app's fixtures `src/support/test/` | Same: `Package.swift` and `build.gradle.kts` at the package root; the harness is `native-testing` `ios/NativeTesting` · `android/nativetesting` | constitutional | `gate:config-at-root` | Source tree / ❌ |
 | STR-8 | A file identical in two or more apps moves to its owner: a Turystack library when generic, a project package when not; what each app owns by nature (`main.tsx`, `router.tsx`, `styles.css`, `routes/**`, the `i18n/` catalogue — its barrels and each `<locale>/<namespace>/` folder, and a file that reads the app's own `@/~sdk`) is not judged | Same between native apps: the copy moves to `packages/mobile-ui` or a Turystack library | constitutional | `gate:no-duplicate-across-apps` | Shared between apps / ❌ |
 | STR-9 | Every component's props live in `{component}.types.ts`, a one-line alias included; never a `Props` type in the `.tsx` | The contract is the view's initializer (stored properties · composable parameters), in the component's own file | constitutional | `gate:props-in-types-file` | Files and exports / ❌ |
-| STR-10 | What several apps render the same way lives once in `packages/web-ui`, named with its whole context; it fetches nothing — props in, events out (a write returns a `Promise`), types registered by each app (`Register`), the one exception `@acme/web-ui/client`; the theme is `packages/theme`, each app's `styles.css` importing one of its named themes (`STY-8`), and every web app's favicon is `packages/brand`'s `public/mark.svg`, that folder served as the app's `publicDir`, the name and the mark read from `@acme/brand` — a translated sentence says `{brand}`, the tab title is written from `brand.json` at build (`ARC-TOP-11`) | Same in `packages/mobile-ui` (`ios/` SwiftPM · `android/` Gradle, over native-ui): plain fields in (`UserNameSetting(name:email:onSubmit:)`), `async` events out; no native-molda client, `MoldaQuery`, SDK module or HTTP client | constitutional | `gate:theme-package` · `gate:web-ui-no-request` · `gate:mobile-ui-no-request` · `manual` | Shared between apps / ❌ — `theme-package` refuses a `theme.css` outside `packages/theme`; `web-ui-no-request` refuses, outside `src/client/`, an import of `~sdk`, `axios`, `ky`, SWR, Apollo, React Query or a router, an import that lands in `src/client/` itself, a global `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` and `navigator.sendBeacon`; `mobile-ui-no-request` refuses, in every `.swift`/`.kt`/`.kts` of `packages/mobile-ui`, `MoldaRuntime`, `MoldaQuery`, a `<Name>Api` module or `…api` package (a platform or library package such as `com.google.android.gms.common.api` aside), Ktor, OkHttp, Retrofit, Alamofire, `URLSession`, an HTTP client or transport, a door package written by its full name and a URL read in one expression (`URL(…).readText()`, `Data(contentsOf:)`), in code and in the manifests; a copy left in two apps is `STR-8`'s finding and a name with no subject `COM-11`'s; which piece is shared is review |
+| STR-10 | What several apps render the same way lives once in `packages/web-ui`, named with its whole context; it fetches nothing — props in, events out (a write returns a `Promise`), types registered by each app (`Register`), the one exception `@acme/web-ui/client`; the theme is `packages/theme`, each app's `styles.css` importing one of its named themes (`STY-8`), and every web app's favicon is `packages/brand`'s `public/mark.svg`, that folder served as the app's `publicDir`, the name and the mark read from `@acme/brand` — a translated sentence says `{brand}`, the tab title is written from `brand.json` at build (`ARC-TOP-11`) | Same for a component of `packages/mobile-ui` (`Components/` · `components/`, over native-ui), not for the whole package (`STR-15`): plain fields in (`UserNameSetting(name:email:onSubmit:)`), `async` events out; no native-molda client, `MoldaQuery`, SDK module or HTTP client | constitutional | `gate:theme-package` · `gate:web-ui-no-request` · `gate:mobile-ui-no-request` · `manual` | Shared between apps / ❌ — `theme-package` refuses a `theme.css` outside `packages/theme`; `web-ui-no-request` refuses, outside `src/client/`, an import of `~sdk`, `axios`, `ky`, SWR, Apollo, React Query or a router, an import that lands in `src/client/` itself, a global `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` and `navigator.sendBeacon`; `mobile-ui-no-request` refuses, in every `.swift`/`.kt` under a `Components/` · `components/` folder of `packages/mobile-ui`, `MoldaRuntime`, `MoldaQuery`, a `<Name>Api` module or `…api` package (a platform or library package such as `com.google.android.gms.common.api` aside), Ktor, OkHttp, Retrofit, Alamofire, `URLSession`, an HTTP client or transport, a door package written by its full name and a URL read in one expression (`URL(…).readText()`, `Data(contentsOf:)`); a copy left in two apps is `STR-8`'s finding and a name with no subject `COM-11`'s; which piece is shared is review |
 | STR-11 | An app imports no other app — no relative path into another `apps/<name>/`, no other app's package name — in `src/`, `e2e/` and its configs alike, nor reaches one through its `package.json` dependencies, a `tsconfig*.json` `paths` target or reference, or a Vite `resolve.alias`; what two apps need lives in a package of the project or a Turystack library (the sign-in screen's words: `packages/oauth-clients`, `@acme/oauth-clients/i18n` · `/e2e`) | Same between native apps: what two apps need is `packages/mobile-ui` or a Turystack library | constitutional | `gate:no-cross-app-import` | Shared between apps / ❌ |
 | STR-12 | Doc comments only on reusable code (`packages/web-ui`, `packages/*`, libraries, shared `support/`), giving usage context; a feature component, route or screen carries none beyond a one-line why; no law id in any source file | Same: `///` · KDoc only in `packages/mobile-ui` and libraries; no law id in Swift or Kotlin | constitutional | `gate:no-law-id-in-code` · `manual` | Comments / ❌ — the gate refuses a law id in a source file; whether a comment is a needed why is review |
 | STR-13 | A blank line between class members, between the constructor and the first member, and between import groups | Same in Swift and Kotlin | constitutional | `gate:section-spacing` | Comments / ❌ |
 | STR-14 | A feature's root (`features/<feature>/` of an app or of `packages/web-ui`) holds only folders (`components/`, `hooks/`, `support/`), and in `packages/web-ui` its `index.ts`; its list shape (`<list>.query.ts`), constants (`*.constants.ts`) and route-search types (`*.types.ts`) live in `support/<concern>/` | Same: `Features/<Subject>/` · `features/<subject>/` holds only its folders | constitutional | `gate:feature-root-shape` | Source tree / ❌ — the gate refuses any file at a feature root other than `.gitkeep`, and `index.ts` in a package |
+| STR-15 | One native package, `packages/mobile-ui`: no other `packages/mobile-*`, no `android/` or `ios/` at the root of the repository | Organized by feature; the Gradle root is `packages/mobile-ui/android`; what has to compile apart (a generated client, a payment or map SDK) is a SwiftPM and Gradle module inside it; the apps' scenarios are in `packages/mobile-ui/e2e` | constitutional | `gate:one-native-package` · `manual` | Mobile source tree / ❌ — the gate reads the folders; what deserves a module is review |
 | STR-L1 | `@turystack/frontend-config` is the source of truth for lint, format and TypeScript; a project never redefines those rules locally | web only | stack lint | `gate:config-extends` | Files and exports / ❌ |
 
 Ids are stable across versions. A gap in the numbering is a law that moved to
@@ -329,20 +340,25 @@ apps/store/ios/StoreApp/                  # SwiftUI, native-ui, the native-molda
 apps/store/android/app/src/main/kotlin/com/acme/store/
 ├── features/<subject>/{components,models,support}/
 └── layouts/  support/  MainActivity.kt
-packages/mobile-ui/                       # the native web-ui: plain fields in, async events out (STR-10)
-├── ios/MobileUI/Sources/MobileUI/
-│   ├── Features/<Subject>/{Components,ScreenModels,Support}/
-│   └── Layouts/  Support/
-└── android/mobileui/src/main/kotlin/com/acme/mobileui/
-    ├── features/<subject>/{components,models,support}/
-    └── layouts/  support/
+packages/mobile-ui/                       # the one native package (STR-15)
+├── ios/
+│   ├── MobileUI/Sources/MobileUI/        # the shared pieces: plain fields in, async events out (STR-10)
+│   │   ├── Features/<Subject>/{Components,ScreenModels,Support}/
+│   │   └── Layouts/  Support/
+│   └── <Piece>/Package.swift             # what compiles apart: StoreApi, StoreMap
+├── android/                              # the Gradle root: settings.gradle.kts, gradlew
+│   ├── mobileui/src/main/kotlin/com/acme/mobileui/
+│   │   ├── features/<subject>/{components,models,support}/
+│   │   └── layouts/  support/
+│   └── <piece>/build.gradle.kts
+└── e2e/<app>/                            # the scenarios of each app
 ```
 
 `create` emits `packages/mobile-ui` as these folders only, each held by a
 `.gitkeep` (`Features/`, `Layouts/`, `Support/` · `features/`, `layouts/`,
-`support/`): no manifest and no piece. `Package.swift` (in `ios/MobileUI/`) and
-the Gradle module (`android/mobileui/`) arrive with the project's first native
-app, with the first piece it shares. The Swift manifest sits in a folder named
+`support/`): no manifest and no piece. `Package.swift` (in `ios/MobileUI/`), the
+Gradle root (`android/`) and its module (`android/mobileui/`) arrive with the
+project's first native app, with the first piece it shares. The Swift manifest sits in a folder named
 after the package: SwiftPM names a package by its folder, and native-ui's is
 already `ios`.
 The generated client is native-molda's (`<Audience>Api` module · `…api` package), read
@@ -610,8 +626,9 @@ the pieces it takes:
 - `[STR-9]` `type OrderTableProps = …` inside `order-table.tsx`, even as a one-line alias.
 - `[STR-10]` `packages/web-ui/theme.css`, a `SessionList` in `packages/web-ui` (the whole context is `UserSessionList`), or the same account piece kept in each app.
 - `[STR-10]` A `useQuery`, a `~sdk` hook, `axios`, a router hook or a `fetch(` anywhere in `packages/web-ui` outside `src/client/` — the app fetches and hands the piece data and events.
-- `[STR-10]` `import MoldaQuery`, `import StoreApi`, `io.ktor` or a `molda-runtime` dependency in `packages/mobile-ui`, or a `UserNameSetting(profile: Profile)` that takes the SDK object instead of `name` and `email`.
+- `[STR-10]` `import MoldaQuery`, `import StoreApi` or `io.ktor` in a component of `packages/mobile-ui`, or a `UserNameSetting(profile: Profile)` that takes the SDK object instead of `name` and `email`.
 - `[STR-12]` `/** Renders the members table (TBL-1). */` on a feature component, `// RTE-10: composed here` in a route, or any law id in a source file.
 - `[STR-13]` `constructor(…) {}` with `@Get()` on the next line, or two import groups with no blank line between them.
 - `[STR-14]` `features/members/members.query.ts`, `features/platform/platform.constants.ts` or any file beside the feature's folders — it goes to `support/<concern>/`.
+- `[STR-15]` `packages/mobile-api`, `packages/mobile-session`, `packages/mobile-maps`, or an `android/` at the root of the repository — each is a module of `packages/mobile-ui`, and its Gradle root is `packages/mobile-ui/android`.
 - `[STR-11]` `import signInMessages from '../../auth/src/i18n/en/iam/index'` in `apps/console/e2e/`, or `@acme/auth` in another app's `package.json` — the sign-in screen's words are `@acme/oauth-clients/i18n`, the sign-in helper `@acme/oauth-clients/e2e`.

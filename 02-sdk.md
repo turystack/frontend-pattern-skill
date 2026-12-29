@@ -329,7 +329,8 @@ base is the backend origin, `http://api.<project>.localhost:1356` behind portles
 ### The client on mobile (Swift · Kotlin)
 
 The SDK is native-molda's: `native-molda generate` reads `apps/api/openapi/<audience>.json`
-and writes the types, the validation, the client and the query helpers (`API-2`).
+and writes the types, the validation, the client and the query helpers (`API-2`),
+one module per audience inside `packages/mobile-ui` (`STR-15`).
 The app builds the facade and one `QueryClient` once, at its root (`API-9`):
 
 ```swift

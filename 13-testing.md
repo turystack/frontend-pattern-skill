@@ -85,7 +85,7 @@ A case that writes outside the production edge is `runIf(outsideProduction())(�
 | TST-4 | A permission gate asserts present + inert (`aria-disabled`, still focusable) + a reachable reason (its accessible description); absence in the DOM is the violation, except for what the record's state rules out | Same: the control exists, is announced unavailable, and its accessibility label · content description carries the reason — never only a hint (`UST-8`) | constitutional | `test:denial-visible` | Scenario 3 / ❌ |
 | TST-5 | Query by role/accessible name + user-event; never class/internal structure/internal state | Same: by accessibility label and role · semantics, never by internal state | constitutional | `grit:no-implementation-query` | Scenarios 2–4 / ❌ |
 | TST-6 | `axe` runs clean in component tests | Same: the accessibility audit (`ACC-7`) | constitutional | `test:axe-clean` | Scenario 4 |
-| TST-7 | Answer at the SDK operation boundary; never intercept HTTP in a component test | Mock at the native-molda transport (`StubTransport` of the native harness); a `mobile-ui` piece takes fields and needs no mock | constitutional | `gate:mock-boundary` | Scenario 2 / ❌ |
+| TST-7 | Answer at the SDK operation boundary; never intercept HTTP in a component test | Mock at the native-molda transport (`StubTransport` of the native harness); a component of `mobile-ui` takes fields and needs no mock | constitutional | `gate:mock-boundary` | Scenario 2 / ❌ |
 | TST-8 | One harness for every package: `@turystack/react-testing` (`renderWithProviders`, `apiFailure`…), configured once in each package's root `vitest.setup.ts`; no file imports `render`/`renderHook` from Testing Library — nor the module as a namespace, nor from a subpath such as `/pure` —, no spec re-declares a wrapper; the project's session and fixtures sit in `vitest.setup.ts` and `src/support/test/` | One native harness: `native-testing` `ios/NativeTesting` · `android/nativetesting` (native-ui theme and locale, `StubTransport`, `apiFailure`) | constitutional | `gate:harness-from-react-testing` · `gate:shared-harness` | Scenario 3 / ❌ |
 | TST-9 | `src/routes/` carries no `.test`; every page route has one E2E at the mirrored path (`routes/_app/settings/members.tsx` → `e2e/settings/members.e2e.test.ts`); `__root`, `_app`, `_auth` and `callback` have none of their own; a flow across pages is in `e2e/journeys/`, the layout's own in `e2e/shell/` | Same when the native E2E exists: a screen is proved by its UI test, never by a unit test of the screen | constitutional | `gate:route-no-unit-test` · `gate:route-e2e` | Scenario 5 / ❌ |
 | TST-15 | A test is named for a behaviour of the product and asserts what the user sees; never `should …` / `calls …`, never a bare mock-was-called, a large snapshot, a getter, a type or a constant | Same: the name a person confirms on the screen; assert on what the accessibility tree exposes | constitutional | `gate:test-name-behaviour` · `manual` | ✓/❌ |
@@ -357,8 +357,12 @@ The native harness is `@turystack/native-testing`: `ios/NativeTesting` (SwiftPM)
 - **Refusal** — `apiFailure(status:code:message:)` is the `MoldaError.api` ·
   `ApiException` the generated client throws, read from the real error body;
   `networkFailure()` is a request with no answer.
-- A `packages/mobile-ui` piece takes fields and events, so its test mounts it
+- A component of `packages/mobile-ui` takes fields and events, so its test mounts it
   with values and asserts what the event received: no transport at all.
+- **Scenarios** (`STR-15`) — the E2E of every native app is in
+  `packages/mobile-ui/e2e/<app>/`, one folder per feature, what they share in
+  `common/`; a list of what is still not covered stays out of git
+  (`turystack-harness` › `HRN-60`).
 - **Permission** (`TST-4`) — the inert control is found by its name, asserted
   unavailable, and its accessibility label · content description asserted to
   carry the reason (`XCUIElement.label` in a UI test ·
