@@ -210,7 +210,7 @@ import { HeavyChart } from 'some-charts' // now in every screen's entry bundle
 // ❌ [PRF-5] refetching to force a re-render
 useEffect(() => { query.refetch() }, [somethingUnrelated])
 
-// ❌ [PRF-5] a timer with no end — a poll answers `false` when what it waits for ended
+// ❌ [PRF-5, API-13] a timer with no end, over a list — a poll asks a status or a count, and answers `false` when its wait ended
 useListOrders(search, { refetchInterval: 30_000 })
 
 // ❌ [PRF-5] a screen that asks again because the tab or the network came back

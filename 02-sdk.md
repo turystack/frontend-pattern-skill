@@ -12,7 +12,7 @@ owner of server state.
 
 ---
 
-**Rules defined here:** `API-1` · `API-2` · `API-6` · `API-7` · `API-8` · `API-9` · `API-10` · `API-11` · `API-12` — the
+**Rules defined here:** `API-1` · `API-2` · `API-6` · `API-7` · `API-8` · `API-9` · `API-10` · `API-11` · `API-12` · `API-13` — the
 law is the *Invariants* table below; every ❌ item cites the id it violates.
 
 **Retired ids:** `API-3` · `API-4` · `API-5` — retired, not renumbered. A
@@ -91,12 +91,27 @@ second request to enrich — the member's photo per row, the plan's name per
 card, a detail per item to learn one flag — is N+1 through the network: 20 rows
 are 20 requests, each with its own loading and its own failure, and the screen
 fills in pieces. When the record lacks a field the screen shows, the contract
-is incomplete (`ARC-CTR-5`): the field enters the response, on the backend.
+is incomplete (`ARC-CTR-5`): the field enters the response of the main record,
+on the backend, brought by a join. An endpoint of its own comes second, only when
+that makes no sense — the pins of a map, the days of a month, a summary.
 Reads that are not enrichment stay what they are — a filter's or a select's
 options, the counts (`TBL-9`), a second subject of the same page — because
 their number is written in the screen, not in the data. The exception is a read
 the person asks for by opening one item (a private file's signed address), and
 it is declared where the gate reads it (`COM-13`). **[API-12]**
+
+**API-13 — a list is the page the person asked for, never the whole of it.**
+
+The next page is read when the person scrolls to the end, changes the page or
+searches. Code that asks for it alone — an effect that calls the next page
+while there is one, a `while`, all the pages at once — downloads the customer's
+whole history to answer something the server knows: 40 pages are 40 requests
+today and 400 next year. What such code wanted has an owner on the server: the
+filter, the order, the count and the sum are the read's (`ARC-CTR-8`, `TBL-9`);
+a map, a month or a summary is an endpoint (`API-12`); a select over many
+records sends what was typed. A poll asks only for what may have changed — a
+status, a count — and never reads again the pages already on screen.
+**[API-13]**
 
 ### Invariants (the law the gates enforce)
 
@@ -109,7 +124,8 @@ it is declared where the gate reads it (`COM-13`). **[API-12]**
 | API-8 | A live channel is declared per subject, has one owner, writes into the same cache as the fetch, and invalidates only the keys it feeds when the channel itself comes back | Same: one owner writes into the `QueryClient` (`setQueryData`) and invalidates its keys; the client is built with `refetchOnReconnect: false` | constitutional | `gate:realtime-owner` | Real-time / ❌ |
 | API-10 | A hook is named by the operation's intention: `use` + the route's `operationId` (`useListMembers`, `useRevokeInvitation`, `useChangeMemberRole`), the verb from the verb table (`turystack-backend-pattern` › `UC-13`, `CTL-15`); no app source names a path-shaped hook (`useGetConsoleMembers`, `usePostConsoleInvitationsInvitationIdRevoke`) or a bare verb (`useRevoke`); each app's `~sdk` is generated from its own audience's document, so the name carries no audience | The native-molda client's method is the `operationId` (`listMembers()`), never a path | constitutional | `gate:route-operation-id` | Hook names / ❌ |
 | API-11 | A value that differs by stage is read at boot from the stage's `/config.json` with `siteConfig()`; no app source reads `import.meta.env` beyond Vite's own flags (`DEV`, `PROD`, `MODE`, `SSR`, `BASE_URL`) | Not applicable: a native app is built per stage, its values its build's | constitutional | `gate:stage-config-at-boot` | The client / ❌ |
-| API-12 | The reads of a screen are a fixed number: never one per row, card or item to enrich it; a field the record lacks goes into the contract | Same: a row view takes the record; no `MoldaQuery` in a row | constitutional | `gate:no-read-per-item` | Complete records / ❌ |
+| API-12 | The reads of a screen are a fixed number: never one per row, card or item to enrich it; a field the record lacks goes into the contract, on the main record first, as an endpoint only when that makes no sense | Same: a row view takes the record; no `MoldaQuery` in a row | constitutional | `gate:no-read-per-item` | Complete records / ❌ |
+| API-13 | A list is read one page at a time, each asked by the person (scroll, page, search); no effect, `while` or `Promise.all` walks the pages, no hook answers the whole list, a select over many records searches in the API, a poll reads no page again; filter, order, count and sum are the server's | Same: `fetchNextPage()` of the `InfiniteQuery` only from the last row on screen or a control; never in a `while hasNextPage`, a `.task` · `LaunchedEffect` that calls itself again, nor over all the pages at once | constitutional | `gate:no-whole-list` | Pagination / ❌ |
 | API-9 | No `src/api/` in an app: the client is `@turystack/react-query-sdk/runtime`'s, configured once at the entry with `configureClient`; a component imports `~sdk/<tag>/<operation>` and `~sdk/types/<entity>` directly; a helper that is not API goes to `src/support/` | No hand-written client: `ClientConfiguration`, the generated facade and one `QueryClient` built once at the app root | constitutional | `gate:no-api-folder` | The client / ❌ |
 
 Ids are stable across versions; a gap is a law that moved to the constitution.
@@ -458,6 +474,27 @@ Do not convert a discriminated response into a shape of your own. `mode: 'page'`
 uses `page`/`total_items`; `mode: 'cursor'` uses `next_cursor`/`has_more`. The route search and the
 toolbar preserve the same mode.
 
+Who asks for the next page is a gesture (`API-13`): the end of a `List` coming into
+view (`TBL-10`), the pager of a table, the scroll of a select. On mobile the last
+row asks for it:
+
+```swift
+OrderRow(order: order)
+    .onAppear { if order.id == orders.state.items.last?.id { Task { await orders.fetchNextPage() } } }
+```
+
+```kotlin
+items(state.items, key = { it.orderId }) { order ->
+    OrderRow(order)
+    if (order == state.items.last()) LaunchedEffect(order.orderId) { orders.fetchNextPage() }
+}
+```
+
+A select reads the first page and sends what was typed (`OrganizationSelect`,
+`03-components-client-state.md` › Scenario 3). A `refetchInterval` never goes on an
+infinite query: it reads every loaded page again at each turn. Poll the status
+or the counts, and let a change mark the list stale.
+
 ### Verification
 
 1. run `pnpm api:generate` at the root — it reads the contract, with no server running;
@@ -497,6 +534,9 @@ consumer's build, so it too needs no server running.
 - `[ARC-CON-10]` Writing optimistically without snapshot, reconciliation and a visible failure.
 - `[API-7]` Rewriting a paginated response into a shape of your own.
 - `[API-12]` A request per row to enrich it: `useQueries({ queries: rows.map(…) })`, `Promise.all(ids.map((id) => getOrder(id)))`, or a cell, card or avatar whose component calls `useGetX(id)` — the list's record carries it.
+- `[API-13]` Walking the pages with nobody asking: `useEffect(() => { if (query.hasNextPage) query.fetchNextPage() }, [query])`, `while (page.meta.has_more)`, `Promise.all(pages.map((page) => listOrders.query({ page })))`, or a `useAllOrders()` that hides any of them.
+- `[API-13]` Asking for a page big enough to be the whole list — `limit: 1000` — to filter, sort, count or sum it in the browser.
+- `[API-13]` A `refetchInterval` on an infinite query, or on the list when only its counts are waited for.
 - `[API-10]` Importing a path-shaped hook (`usePatchConsoleOrganizationsOrganizationId`) — the contract's route is missing its `operationId`, which is a contract blocker (`ARC-CTR-5`), not a name to work around.
 - `[ARC-CTR-8, LST-1]` Validating a list's search with the SDK's query schema, or parsing its params by hand — the rules are `@turystack/query-dsl`'s.
 - `[API-8]` Opening a socket inside a feature, or keeping live data in a store beside the cache.

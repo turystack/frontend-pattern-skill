@@ -202,8 +202,8 @@ this skill, and never contradicts a law. **[COM-13]**
 - **COM-2** — `import type { User } from '@/~sdk/types/user'`: always the main type (`User`, `Organization`), never `ListUsersData['data'][number]`. Same for listing params (`ListUsersParams`). Slicing in the component's `.types.ts` (`User['status']`, `Pick<User, ...>`). Zod from `~sdk` with `standardSchemaResolver` when there is a form (see `05-forms.md`). Every read/write through the generated hooks (`useListUsers`, `useCreateUser`) — no `fetch`/`axios`; a symbol missing after `api:generate` is a backend blocker (see `02-sdk.md`).
 - **COM-3** — `createFileRoute`, `Route.useSearch`, `Route.useParams` and `useNavigate` from `@tanstack/react-router` exist **only** in `src/routes/` (see `04-routes-app-shell.md`). The route wires `onSelect` to a `navigate({ to: ... })`; the component never knows a router exists.
 - **COM-4** — alphabetical prop destructuring; `onDelete?.(user)` in the handler; the button renders even with `onDelete` `undefined`. `<Protected>` does not remove it either — it renders it inert with the reason (see `12-security-permissions.md`); what the state rules out leaves through `isActionOffered` · `offeredActions` (`07-ui-states-and-feedback.md`). Slots typed `ReactNode` in the `.types.ts`.
-- **COM-5** — the public type is born from `Omit<SelectProps<...>, 'loading' | 'optionGroup' | 'optionLabel' | 'optionValue' | 'options' | 'searchable'>`: the internal plumbing goes out, and `value`, `defaultValue`, `onChange`, `mode`, `placeholder`, `disabled`, `size` are **inherited**, never retyped (a single select clears via `value = null`). The same holds for any wrapper of a `@turystack/react-ui` primitive (contracts in the `frontend-primitives-pattern` skill).
-- **COM-6** — `{Entity}{Concern}` naming: `UserStatus`, `UserAvatar`, `OrganizationSelect`, `RoleBadge`, `PaymentMethodIcon`. The widget concentrates the mapping (`Record<Status, Variant>`) and the fallback; a select calls its own SDK hook (`useListOrganizations`) for its options, and a widget drawn per row calls none (`API-12`); every consumer becomes a one-liner: `<UserStatus status={user.status} />`.
+- **COM-5** — the public type is born from `Omit<SelectProps<...>, 'debounce' | 'infinite' | 'onSearchChange' | 'optionGroup' | 'optionLabel' | 'optionValue' | 'options' | 'outcome' | 'searchable'>`: the internal plumbing goes out, and `value`, `defaultValue`, `onChange`, `mode`, `placeholder`, `disabled`, `size` are **inherited**, never retyped (a single select clears via `value = null`). The same holds for any wrapper of a `@turystack/react-ui` primitive (contracts in the `frontend-primitives-pattern` skill).
+- **COM-6** — `{Entity}{Concern}` naming: `UserStatus`, `UserAvatar`, `OrganizationSelect`, `RoleBadge`, `PaymentMethodIcon`. The widget concentrates the mapping (`Record<Status, Variant>`) and the fallback; a select reads its options with its own SDK operation (`listOrganizations`), one page and what was typed (`API-13`), and a widget drawn per row calls none (`API-12`); every consumer becomes a one-liner: `<UserStatus status={user.status} />`.
 - **COM-7** — the five counter-cases are in Scenario 5. Repeated presentational formatting (currency, document, copyable value) belongs in a neutral primitive from the library/`src/ui/` — do not create `InvoiceAmount` for what a generic currency primitive already solves.
 - **COM-8** — `Confirm` from `@turystack/react-ui` controlled by `useDisclosure` from `@turystack/react-hooks` for the radius-free case; `onConfirm` returns the mutation's promise, so a rejection keeps the dialog open with its message and a success closes it through `onClose`; `ActionImpact` (which composes `Confirm`) fed by the SDK hook of `GET /{resources}/{id}/impact?action=<verb>` through `useDataOutcome` when the action reaches other records (Scenario 7 of `07-ui-states-and-feedback.md`). Never an `impact` hand-rendered in `Confirm`'s `content` or in a `Modal`. The confirmed mutation's error shows its translated text, `errorText(error)`, inside the confirmation (see `11-error-handling.md`); pending and success feedback in `07-ui-states-and-feedback.md`.
 - **COM-9** — early returns in the order `isPending` → `error` → empty, with `Skeleton`/`Loader`, `Alert` and the empty message before the happy path. Full matrix, pagination by `meta.mode` and mutation feedback in `07-ui-states-and-feedback.md` and `02-sdk.md`.
@@ -402,15 +402,26 @@ export type OrganizationSelectProps<
   Mode extends OrganizationSelectMode = 'single',
 > = Omit<
   SelectProps<Organization, string, string, Mode>,
-  'loading' | 'optionGroup' | 'optionLabel' | 'optionValue' | 'options' | 'searchable'
+  | 'debounce'
+  | 'infinite'
+  | 'onSearchChange'
+  | 'optionGroup'
+  | 'optionLabel'
+  | 'optionValue'
+  | 'options'
+  | 'outcome'
+  | 'searchable'
 >
 ```
 
 ```tsx
 // src/features/organizations/components/organization-select/organization-select.tsx
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteDataOutcome } from '@turystack/react-hooks'
 import { Select } from '@turystack/react-ui'
+import { useState } from 'react'
 
-import { useListOrganizations } from '@/~sdk/organization/list-organizations'
+import { listOrganizations } from '@/~sdk/organization/list-organizations'
 
 import type {
   OrganizationSelectMode,
@@ -420,21 +431,32 @@ import type {
 export function OrganizationSelect<
   Mode extends OrganizationSelectMode = 'single',
 >(props: OrganizationSelectProps<Mode>) {
-  const { data, isPending } = useListOrganizations({ limit: 100 })
+  const [search, setSearch] = useState('')
+  const organizationsQuery = useInfiniteQuery(
+    listOrganizations.infinite({ search: search || undefined }),
+  )
+  const { hasMore, loadingMore, onLoadMore, outcome } = useInfiniteDataOutcome({
+    query: organizationsQuery,
+    select: (pages) => pages.flatMap((page) => page.data),
+  })
 
   return (
     <Select
       placeholder="Select an organization"
       {...props}
-      loading={isPending}
+      debounce
+      infinite={{ hasMore, loadingMore, onLoadMore }}
+      onSearchChange={setSearch}
       optionLabel="name"
       optionValue="organization_id"
-      // ?? [] is intentional: options requires a concrete array
-      options={data?.data ?? []}
+      outcome={outcome}
+      searchable
     />
   )
 }
 ```
+
+> The search and the next page are the API's (`API-13`): with `limit: 100`, the 101st organization could never be chosen. `Select` finds the chosen option among the ones it holds, so a value that comes from the address and is not on the first page is one more read by its id, never a larger page. A set the contract closes — an enum, the plans of the product — is a plain `options`.
 
 > Every consumer becomes a one-liner: `<UserStatus status={user.status} />`, `<UserAvatar size="sm" user={user} />`, `<OrganizationSelect mode="multiple" onChange={handleChangeOrganizations} value={organizationIds} />`. Mapping, fetch and fallback live in a single place.
 
@@ -815,6 +837,9 @@ export function LocaleSwitcher() {}
 ```tsx
 // ❌ [COM-6, API-12] a widget drawn per row that reads by id — one request per row
 <UserAvatar userId={order.customer_id} />
+
+// ❌ [API-13] a page that pretends to be the whole list — the 101st is never offered
+const { data } = useListOrganizations({ limit: 100 })
 
 // ❌ [COM-6] each screen drawing the person its own way — one identity widget per entity
 <Flex><Avatar src={member.avatar_url} /><Typography>{member.name}</Typography></Flex>

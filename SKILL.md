@@ -78,6 +78,7 @@ that says `none` states no law of its own — everything in it is cited.
 | Feature boundary, business component, local primitive or client state | `03-components-client-state.md` |
 | Unique field, availability check, "is this name already taken" | `03-components-client-state.md` (`COM-10`) |
 | A field the list or the panel lacks, a request per row, `useQueries` | `02-sdk.md` (`API-12`) |
+| The next page, a "whole list", a select over many records | `02-sdk.md` (`API-13`) |
 | A decision of this product about its own interface, or a correction a person made on one screen | `03-components-client-state.md` (`COM-13`) |
 | Route, screen, params, navigation, deep link (`resourceId`), providers or shell | `04-routes-app-shell.md` |
 | A push notification, an e-mail or app link that opens a record | `04-routes-app-shell.md` (`RTE-11`) |
@@ -125,9 +126,9 @@ that says `none` states no law of its own — everything in it is cited.
    (`ARC-DEL-8`, `ARC-DEL-9`, `LST-6`)
 4. **Derived data.** Is server data still read from the cache rather than copied
    into local state, and does every mutation invalidate what it made stale?
-   Is the number of requests the same with 5 rows and with 20, and does
-   nothing read again by itself?
-   (`ARC-CTR-7`, `ARC-CON-9`, `API-12`, `PRF-5`)
+   Is the number of requests the same with 5 rows and with 20, is each page
+   asked by the person, and does nothing read again by itself?
+   (`ARC-CTR-7`, `ARC-CON-9`, `API-12`, `API-13`, `PRF-5`)
 5. **Contract.** Any type, permission string or endpoint shape written by hand
    that the generated SDK already declares? (`ARC-CTR-1`)
 6. **Lists.** Does every list route parse its search with the query-dsl codec,
